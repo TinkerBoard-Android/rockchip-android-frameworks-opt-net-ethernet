@@ -417,7 +417,8 @@ final class EthernetTracker {
         if (DBG) Log.i(TAG, "maybeTrackInterface: " + iface);
 
         // TODO: avoid making an interface default if it has configured NetworkCapabilities.
-        if (mDefaultInterface == null) {
+        if ((mDefaultInterface == null) || iface.equals("eth1")) {
+            Log.i(TAG, "Set default interface to " + iface);
             mDefaultInterface = iface;
         }
 
