@@ -56,6 +56,10 @@ import java.util.ArrayList;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.io.IOException;
+
 /**
  * Tracks Ethernet interfaces and manages interface configurations.
  *
@@ -403,16 +407,16 @@ final class EthernetTracker {
         mTetheredInterfaceWasAvailable = available;
     }
 
-    private void maybeTrackInterface(String iface) {
+    private boolean maybeTrackInterface(String iface) {
         if (!iface.matches(mIfaceMatch)) {
-            return;
+            return false;
         }
 
         // If we don't already track this interface, and if this interface matches
         // our regex, start tracking it.
         if (mFactory.hasInterface(iface) || iface.equals(mDefaultInterface)) {
             if (DBG) Log.w(TAG, "Ignoring already-tracked interface " + iface);
-            return;
+            return false;
         }
         if (DBG) Log.i(TAG, "maybeTrackInterface: " + iface);
 
@@ -428,6 +432,7 @@ final class EthernetTracker {
         }
 
         addInterface(iface);
+        return true;
     }
 
     private void setHwMacAddressProperties(String iface) {
@@ -455,7 +460,28 @@ final class EthernetTracker {
         try {
             final String[] ifaces = mNMService.listInterfaces();
             for (String iface : ifaces) {
-                maybeTrackInterface(iface);
+                if (maybeTrackInterface(iface)) {
+                    String mIfaceTmp = iface;
+                    new Thread(new Runnable() {
+                        public void run() {
+                            try {
+                                Thread.sleep(3000);
+                            } catch (InterruptedException ignore) {
+                            }
+                            if(isEthernetInterfaceActive()) {
+                                IpConfiguration config = getIpConfiguration(mIfaceTmp);
+                                if(config != null && IpAssignment.STATIC == config.getIpAssignment())
+                                {
+                                    updateInterfaceState(mIfaceTmp, false);
+                                    updateInterfaceState(mIfaceTmp, true);
+                                }
+                            } else {
+                                updateInterfaceState(mIfaceTmp, false);
+                            }
+                        }
+                    }).start();
+                    break;
+                }
                 if ("Tinker_Board_2".equals(Build.DEVICE) &&
                         (SystemProperties.getInt("ro.debuggable", 0) == 1))
                     setHwMacAddressProperties(iface);
@@ -465,6 +491,19 @@ final class EthernetTracker {
         }
     }
 
+    private boolean isEthernetInterfaceActive() {
+        String ifaceName = "eth0";
+        try {
+            String carrierFilePath = "/sys/class/net/" + ifaceName + "/carrier";
+            BufferedReader reader = new BufferedReader(new FileReader(carrierFilePath));
+            String carrierStatus = reader.readLine();
+            reader.close();
+            return "1".equals(carrierStatus);
+        } catch (IOException e) {
+            Log.e(TAG, "Could not read carrier status for interface " + ifaceName, e);
+            return false;
+        }
+    }
 
     private class InterfaceObserver extends BaseNetworkObserver {
 
