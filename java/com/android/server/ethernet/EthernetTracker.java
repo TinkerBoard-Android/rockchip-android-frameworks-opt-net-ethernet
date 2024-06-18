@@ -468,7 +468,7 @@ final class EthernetTracker {
                                 Thread.sleep(3000);
                             } catch (InterruptedException ignore) {
                             }
-                            if(isEthernetInterfaceActive()) {
+                            if(isEthernetInterfaceActive(mIfaceTmp)) {
                                 IpConfiguration config = getIpConfiguration(mIfaceTmp);
                                 if(config != null && IpAssignment.STATIC == config.getIpAssignment())
                                 {
@@ -480,7 +480,6 @@ final class EthernetTracker {
                             }
                         }
                     }).start();
-                    break;
                 }
                 if ("Tinker_Board_2".equals(Build.DEVICE) &&
                         (SystemProperties.getInt("ro.debuggable", 0) == 1))
@@ -491,8 +490,7 @@ final class EthernetTracker {
         }
     }
 
-    private boolean isEthernetInterfaceActive() {
-        String ifaceName = "eth0";
+    private boolean isEthernetInterfaceActive(String ifaceName) {
         try {
             String carrierFilePath = "/sys/class/net/" + ifaceName + "/carrier";
             BufferedReader reader = new BufferedReader(new FileReader(carrierFilePath));
